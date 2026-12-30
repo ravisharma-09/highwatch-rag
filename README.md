@@ -1,5 +1,7 @@
 # Highwatch RAG: ChatGPT over your Google Drive
 
+**Demo video (3:49):** [docs/demo.mp4](docs/demo.mp4). It shows a live sync from a real Google Drive folder, 9 questions (answers with sources, plus refusals), and an incremental re-sync.
+
 A FastAPI service that syncs PDFs, Google Docs and text files from a Google Drive folder, then indexes them: it cleans and chunks the text, embeds it with SentenceTransformers and stores it in FAISS. It answers questions grounded in those documents and returns the source file names.
 
 ```
