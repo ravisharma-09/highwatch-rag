@@ -17,10 +17,9 @@ Server: `http://localhost:8010`
 
 ```json
 {
-  "answer": "According to Section 4 of the Compliance Policy document, the company has the following compliance policies:\n\n* Employees must declare any gift worth more than INR 2,000 within 5 working days.\n* Customer invoices are retained for 8 years. CCTV footage is retained for 30 days.\n* Reporting suspected violations to the Compliance Officer or the anonymous ethics mailbox is required. Retaliation is prohibited.\n* All staff complete compliance training every year by 30 June.",
+  "answer": "According to [1], Nimbus Retail's compliance policy states that employees must declare any gift worth more than INR 2,000 within 5 working days. Additionally, customer invoices are retained for 8 years, CCTV footage is retained for 30 days, and retaliation is prohibited for suspected violations.",
   "sources": [
-    "Employee_Handbook.pdf",
-    "Compliance_Policy.docx"
+    "Compliance_Policy"
   ]
 }
 ```
@@ -31,7 +30,7 @@ Server: `http://localhost:8010`
 {
   "answer": "An intern is entitled to 6 earned leaves. [1]",
   "sources": [
-    "Leave_Policy.docx"
+    "Leave_Policy"
   ]
 }
 ```

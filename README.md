@@ -131,7 +131,7 @@ Errors: `409` means nothing is indexed yet; `422` means a bad request body; `503
 ### `GET /documents`, `GET /health`
 These return what is indexed, and the service status.
 
-All 11 sample questions with real outputs are in **[docs/sample_outputs.md](docs/sample_outputs.md)**.
+All 11 sample questions, with real outputs from a Google Drive run, are in **[docs/sample_outputs.md](docs/sample_outputs.md)**. The full real-Drive test is in **[docs/drive_sync_log.md](docs/drive_sync_log.md)**: first sync, an unchanged re-sync, then rename, trash and new-version changes.
 
 ## Design decisions
 
