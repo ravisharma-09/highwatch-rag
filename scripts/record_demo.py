@@ -1,4 +1,4 @@
-"""Record the demo video: live calls to the running API, shown over its /docs page.
+"""Record the demo video: the web UI driving live calls to the API.
 
 Needs the server on :8010 (DRIVE_AUTH=service_account, empty index), Google Chrome and playwright:
   python scripts/record_demo.py      -> docs/demo.webm  (convert: ffmpeg -i docs/demo.webm -c:v libx264 -crf 28 docs/demo.mp4)
@@ -91,6 +91,24 @@ def call(page, method, path, body=None):
     return page.evaluate(CALL_JS, [method, path, body])
 
 
+QUESTIONS_UI = [q for _, q in QUESTIONS]
+CAPTIONS = {q: c for c, q in QUESTIONS}
+
+
+def caption(page, text):
+    page.evaluate("""t => { let c = document.getElementById('demo-cap');
+      if (!c) { c = document.createElement('div'); c.id = 'demo-cap';
+        c.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:12px 20px;background:#1d4ed8;color:#fff;' +
+          'font:600 18px system-ui,sans-serif;text-align:center;z-index:9999';
+        document.body.appendChild(c); }
+      c.textContent = t; }""", text)
+
+
+def wait_answer(page):
+    page.wait_for_function("!document.querySelector('#log .dots')", timeout=180000)
+    page.evaluate("document.getElementById('log').scrollTop = 1e9")
+
+
 shutil.rmtree(OUT, ignore_errors=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome", headless=True)
@@ -98,41 +116,53 @@ with sync_playwright() as p:
                               record_video_size={"width": 1280, "height": 800})
     page = ctx.new_page()
     page.set_content(INTRO)
-    page.wait_for_timeout(18000)
+    page.wait_for_timeout(15000)
 
-    page.goto(URL + "/docs")
+    page.goto(URL + "/")
     page.wait_for_timeout(1500)
-    page.evaluate("""() => { const c = document.createElement('div');
-      c.style.cssText = 'position:fixed;left:0;right:0;bottom:0;padding:14px 20px;background:#1d4ed8;color:#fff;font:600 19px system-ui,sans-serif;text-align:center;z-index:9999';
-      c.textContent = 'FastAPI: POST /sync-drive, POST /ask, plus job status, /documents and /health'; document.body.appendChild(c); }""")
-    page.wait_for_timeout(8000)
-
-    show(page, "$ curl -X POST localhost:8010/sync-drive", "syncing from Google Drive folder Nimbus_RAG_Test ...",
-         "Fresh index: fetch the real Drive folder through the Drive API (service account)")
-    page.wait_for_timeout(1500)
-    res = call(page, "POST", "/sync-drive")
-    show(page, "$ curl -X POST localhost:8010/sync-drive", res,
-         "Indexed 7 files (incl. a Google Doc); bad files skipped with a reason, Restricted/ and Archive/ excluded")
-    page.wait_for_timeout(14000)
-    page.evaluate("document.getElementById('demo-panel').scrollTop = 1e9")
+    caption(page, "Web UI served by FastAPI at /. Nothing indexed yet.")
+    page.wait_for_timeout(4000)
+    caption(page, "Step 1: Sync Drive (live call to the Google Drive API with a service account)")
+    page.click("#sync")
+    page.wait_for_selector("#sync:not([disabled])", timeout=300000)
+    caption(page, "Indexed 7 files incl. a Google Doc. Locked, corrupt, scanned, empty and PNG files skipped with a reason")
+    page.wait_for_timeout(9000)
+    page.evaluate("document.getElementById('report').scrollTop = 1e9")
+    caption(page, "Restricted/ and Archive/ folders are never indexed")
     page.wait_for_timeout(6000)
 
-    for cap, q in QUESTIONS:
-        title = f'$ curl -X POST localhost:8010/ask -d \'{{"query": "{q}"}}\''
-        show(page, title, "thinking ...", cap)
-        page.wait_for_timeout(1200)
-        res = call(page, "POST", "/ask", {"query": q})
-        trimmed = res.split('  "citations"')[0].rstrip().rstrip(",") + "\n}"  # answer + sources fit on screen
-        show(page, title, trimmed, cap)
-        page.wait_for_timeout(9000)
+    caption(page, "Step 2: ask. " + CAPTIONS[QUESTIONS_UI[0]])
+    page.click(".chip")
+    wait_answer(page)
+    page.click("#log details summary")
+    page.evaluate("document.getElementById('log').scrollTop = 1e9")
+    caption(page, "Each answer shows its source file and the exact passages used")
+    page.wait_for_timeout(8000)
 
-    res = call(page, "POST", "/sync-drive")
-    show(page, "$ curl -X POST localhost:8010/sync-drive   (again)", res,
-         "Second sync: nothing changed in Drive, so every file is 'unchanged' and nothing is re-embedded")
-    page.wait_for_timeout(10000)
+    for q in QUESTIONS_UI[1:]:
+        caption(page, CAPTIONS[q])
+        page.click("#q")
+        page.keyboard.type(q, delay=25)
+        page.keyboard.press("Enter")
+        wait_answer(page)
+        page.wait_for_timeout(6500)
+
+    caption(page, "Metadata filter: search only the Policies folder")
+    page.select_option("#folder", "Policies")
+    page.click("#q")
+    page.keyboard.type("What is the annual learning budget?", delay=25)
+    page.keyboard.press("Enter")
+    wait_answer(page)
+    caption(page, "The budget is in HR/Employee_Handbook.pdf, so with the Policies filter it is correctly not found")
+    page.wait_for_timeout(7000)
+
+    caption(page, "Sync again: nothing changed in Drive, so every file is 'unchanged' and nothing is re-embedded")
+    page.click("#sync")
+    page.wait_for_selector("#sync:not([disabled])", timeout=300000)
+    page.wait_for_timeout(8000)
 
     page.set_content(OUTRO)
-    page.wait_for_timeout(18000)
+    page.wait_for_timeout(15000)
     ctx.close()
     browser.close()
 

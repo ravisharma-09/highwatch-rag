@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Highwatch RAG - Ask your Google Drive</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --line:#e2e8f0; --ink:#0f172a; --muted:#64748b; --blue:#2563eb; --green:#15803d; --amber:#b45309; --red:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 28px; display:flex; align-items:center; gap:14px; }
+  header h1 { font-size:19px; margin:0; }
+  header .sub { color:var(--muted); font-size:14px; }
+  #health { margin-left:auto; font-size:14px; color:var(--muted); }
+  main { max-width:1180px; margin:0 auto; padding:24px 28px; display:grid; grid-template-columns:360px 1fr; gap:24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  button { font:inherit; border:0; border-radius:10px; padding:10px 18px; background:var(--blue); color:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:14px 0; }
+  .stat { background:var(--bg); border-radius:10px; padding:10px; text-align:center; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { font-size:12px; color:var(--muted); }
+  .list { font-size:14px; margin:0; padding:0; list-style:none; max-height:340px; overflow:auto; }
+  .list li { padding:7px 0; border-top:1px solid var(--line); display:flex; gap:8px; }
+  .tag { font-size:11px; font-weight:700; border-radius:6px; padding:2px 7px; height:fit-content; white-space:nowrap; }
+  .t-added,.t-updated { background:#dcfce7; color:var(--green); }
+  .t-renamed { background:#dbeafe; color:var(--blue); }
+  .t-deleted { background:#fee2e2; color:var(--red); }
+  .t-skipped { background:#fef3c7; color:var(--amber); }
+  .t-unchanged { background:#f1f5f9; color:var(--muted); }
+  .why { color:var(--muted); font-size:13px; }
+  #chat { display:flex; flex-direction:column; min-height:640px; }
+  #log { flex:1; overflow:auto; display:flex; flex-direction:column; gap:14px; padding-bottom:12px; }
+  .empty { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe; font-weight:500; padding:6px 12px; font-size:14px; }
+  .q { align-self:flex-end; background:var(--blue); color:#fff; border-radius:14px 14px 4px 14px; padding:10px 14px; max-width:75%; }
+  .a { background:var(--bg); border:1px solid var(--line); border-radius:14px 14px 14px 4px; padding:14px 16px; max-width:90%; }
+  .a.refused { background:#fffbeb; border-color:#fde68a; }
+  .a .label { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+  .src { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .src span { background:#fff; border:1px solid var(--line); border-radius:8px; padding:3px 9px; font-size:13px; }
+  details { margin-top:8px; font-size:13px; color:var(--muted); }
+  details pre { white-space:pre-wrap; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px; color:var(--ink); }
+  form { display:flex; gap:10px; border-top:1px solid var(--line); padding-top:14px; }
+  input, select { font:inherit; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  #q { flex:1; }
+  .dots::after { content:"…"; animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.2; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Highwatch RAG</h1><span class="sub">Ask questions about your Google Drive documents</span>
+  <span id="health">checking…</span>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Sync Google Drive</h2>
+    <button id="sync">Sync Drive</button>
+    <div class="stats">
+      <div class="stat"><b id="s-docs">0</b><span>documents</span></div>
+      <div class="stat"><b id="s-chunks">0</b><span>chunks</span></div>
+      <div class="stat"><b id="s-time">-</b><span>seconds</span></div>
+    </div>
+    <ul class="list" id="report"><li class="why">Press Sync to fetch PDFs, Google Docs and text files from the Drive folder.</li></ul>
+  </section>
+
+  <section class="card" id="chat">
+    <h2>2. Ask a question</h2>
+    <div id="log">
+      <div class="empty">Answers come only from the synced documents, with their source files.
+        <div class="chips">
+          <button class="chip">What is our refund policy?</button>
+          <button class="chip">What is the hotel limit for grade G7 in a Tier 2 city?</button>
+          <button class="chip">What is the annual learning budget?</button>
+          <button class="chip">What is the CEO's salary?</button>
+        </div>
+      </div>
+    </div>
+    <form id="ask">
+      <input id="q" placeholder="e.g. What should I do if I lose my laptop?" maxlength="1000" autocomplete="off">
+      <select id="folder" title="Only search one folder"><option value="">All folders</option></select>
+      <button id="go">Ask</button>
+    </form>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : r.statusText);
+  return data;
+}
+
+async function refresh() {
+  try {
+    const h = await api("GET", "/health");
+    $("health").textContent = `LLM: ${h.llm} · ${h.documents} docs indexed`;
+    $("s-docs").textContent = h.documents; $("s-chunks").textContent = h.chunks;
+    const docs = await api("GET", "/documents");
+    const folders = [...new Set(docs.map(d => d.folder).filter(Boolean))].sort();
+    const sel = $("folder"), cur = sel.value;
+    sel.length = 1;
+    folders.forEach(f => sel.add(new Option(f, f)));
+    sel.value = folders.includes(cur) ? cur : "";
+  } catch (e) { $("health").textContent = "server unreachable"; }
+}
+
+function row(kind, name, why) {
+  const li = el("li");
+  li.append(el("span", "tag t-" + kind, kind));
+  const t = el("div", null, name);
+  if (why) { t.append(el("div", "why", why)); }
+  li.append(t);
+  return li;
+}
+
+$("sync").onclick = async () => {
+  const b = $("sync"); b.disabled = true; b.textContent = "Syncing…";
+  const list = $("report"); list.innerHTML = ""; list.append(el("li", "why dots", "Fetching files from Google Drive"));
+  try {
+    const r = await api("POST", "/sync-drive");
+    list.innerHTML = "";
+    for (const k of ["added", "updated"]) r[k].forEach(x => list.append(row(k, x.file, `${x.chunks} chunk${x.chunks === 1 ? "" : "s"}`)));
+    r.renamed.forEach(x => list.append(row("renamed", x.to, "was " + x.from)));
+    r.deleted.forEach(x => list.append(row("deleted", x.file, "no longer in Drive")));
+    if (r.unchanged) list.append(row("unchanged", `${r.unchanged} file${r.unchanged === 1 ? "" : "s"}`, "already up to date, not re-embedded"));
+    r.skipped.forEach(x => list.append(row("skipped", x.file, x.reason)));
+    $("s-time").textContent = r.duration_s;
+  } catch (e) { list.innerHTML = ""; list.append(row("deleted", "Sync failed", e.message)); }
+  b.disabled = false; b.textContent = "Sync Drive";
+  refresh();
+};
+
+async function ask(query) {
+  const log = $("log");
+  log.querySelector(".empty")?.remove();
+  log.append(el("div", "q", query));
+  const box = el("div", "a"); box.append(el("div", "label dots", "Searching documents")); log.append(box);
+  log.scrollTop = log.scrollHeight;
+  $("go").disabled = true;
+  const filters = $("folder").value ? { folder: $("folder").value } : null;
+  try {
+    const r = await api("POST", "/ask", { query, filters });
+    box.innerHTML = "";
+    const refused = r.sources.length === 0;
+    if (refused) box.classList.add("refused");
+    box.append(el("div", "label", refused ? "Not in the documents" : "Answer" + (r.cached ? " (cached)" : "")));
+    box.append(el("div", null, r.answer));
+    if (!refused) {
+      const src = el("div", "src"); r.sources.forEach(s => src.append(el("span", null, "📄 " + s))); box.append(src);
+      const d = el("details"); d.append(el("summary", null, "Show the passages used"));
+      r.citations.forEach(c => d.append(el("pre", null, `[${c.n}] ${c.file_name} · match ${c.score}\n${c.text}`)));
+      box.append(d);
+    }
+  } catch (e) { box.innerHTML = ""; box.append(el("div", "label", "Error")); box.append(el("div", null, e.message)); }
+  $("go").disabled = false;
+  log.scrollTop = log.scrollHeight;
+}
+
+$("ask").onsubmit = e => { e.preventDefault(); const q = $("q").value.trim(); if (q) { $("q").value = ""; ask(q); } };
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => ask(c.textContent));
+refresh();
+</script>
+</body>
+</html>

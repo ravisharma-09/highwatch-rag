@@ -10,6 +10,7 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
 
 COPY app ./app
+COPY static ./static
 COPY sample_data ./sample_data
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,6 +1,8 @@
 # Highwatch RAG: ChatGPT over your Google Drive
 
-**Demo video (3:49):** [docs/demo.mp4](docs/demo.mp4). It shows a live sync from a real Google Drive folder, 9 questions (answers with sources, plus refusals), and an incremental re-sync.
+**Demo video (2:54):** [docs/demo.mp4](docs/demo.mp4). It shows the web UI running a live sync from a real Google Drive folder, then answering questions with sources and refusing the ones the documents can't answer. It also shows a folder filter and an incremental re-sync.
+
+**Web UI:** open http://localhost:8000/ after starting the server. It has a sync button with a per-file report, plus a chat with source chips and the passages used.
 
 A FastAPI service that syncs PDFs, Google Docs and text files from a Google Drive folder, then indexes them: it cleans and chunks the text, embeds it with SentenceTransformers and stores it in FAISS. It answers questions grounded in those documents and returns the source file names.
 
@@ -23,6 +25,7 @@ POST /ask ──► embed query ──► top-k search (+ metadata filters) ─�
 | `app/pipeline.py` | Incremental sync: add, update, rename, delete and dedupe |
 | `app/rag.py` | Retrieval, prompt-injection filter, LLM call, citations → sources, answer cache |
 | `app/api/routes.py` | `POST /sync-drive`, `POST /ask`, `GET /documents`, `GET /health` |
+| `static/index.html` | Web UI (served at `/`): sync, chat, sources, folder filter |
 | `tests/` | Pipeline and API tests (fake Drive, fake LLM, real embeddings and FAISS) |
 | `sample_data/` | Nimbus Retail sample docs (fictional), including edge cases |
 
